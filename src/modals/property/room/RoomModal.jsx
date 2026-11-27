@@ -1,18 +1,18 @@
-import {useState, useEffect} from "react";
-import {Modal, Form, Input, Select, Button, message, Checkbox} from "antd";
-import {FiX} from "react-icons/fi";
-import {useQuery, useMutation, useQueryClient} from "@tanstack/react-query";
+import { useState, useEffect } from "react";
+import { Modal, Form, Input, Select, Button, message, Checkbox } from "antd";
+import { FiX } from "react-icons/fi";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   getAllHeavensProperties,
   addRoom,
   updateRooms,
   getFloorsByPropertyId,
 } from "../../../hooks/property/useProperty.js";
-import {ActionButton} from "../../../components/index.js";
-import {purpleButton} from "../../../data/common/color.js";
-import {useSelector} from "react-redux";
+import { ActionButton } from "../../../components/index.js";
+import { purpleButton } from "../../../data/common/color.js";
+import { useSelector } from "react-redux";
 
-const {Option} = Select;
+const { Option } = Select;
 
 const RoomModal = ({
   open,
@@ -23,7 +23,7 @@ const RoomModal = ({
   selectedProperty,
 }) => {
   const [form] = Form.useForm();
-  const {user} = useSelector((state) => state.auth);
+  const { user } = useSelector((state) => state.auth);
   const queryClient = useQueryClient();
   const [messageApi, contextHolder] = message.useMessage();
 
@@ -32,7 +32,7 @@ const RoomModal = ({
   const [isColiving, setIsColiving] = useState(false);
 
   // TanStack Query for fetching properties (only when needed)
-  const {data: properties = [], isLoading: loadingProperties} = useQuery({
+  const { data: properties = [], isLoading: loadingProperties } = useQuery({
     queryKey: ["heavens-properties"],
     queryFn: getAllHeavensProperties,
     staleTime: 5 * 60 * 1000,
@@ -43,22 +43,55 @@ const RoomModal = ({
     },
   });
 
+  const watchedPropertyId = Form.useWatch("propertyId", form);
+  const roomPropertyId =
+    typeof roomData?.propertyId === "string"
+      ? roomData.propertyId
+      : roomData?.propertyId?._id;
+  const activePropertyId =
+    mode === "update"
+      ? roomPropertyId || selectedProperty?.id || watchedPropertyId
+      : selectedProperty?.id && selectedProperty.id !== "null"
+        ? selectedProperty.id
+        : watchedPropertyId;
+  const normalizedPropertyId =
+    activePropertyId && activePropertyId !== "null" ? activePropertyId : null;
+
   // TanStack Query for fetching floors by property ID
   const {
     data: floorsData,
     isLoading: loadingFloors,
-    refetch: refetchFloors,
+    isError: isFloorsError,
   } = useQuery({
-    queryKey: ["floors", roomData?.propertyId?._id],
-    queryFn: () => getFloorsByPropertyId(roomData?.propertyId?._id),
+    queryKey: ["floors", normalizedPropertyId],
+    queryFn: () => getFloorsByPropertyId(normalizedPropertyId),
+    enabled: Boolean(open && normalizedPropertyId),
     staleTime: 5 * 60 * 1000,
     cacheTime: 10 * 60 * 1000,
-    onError: (err) => {
-      messageApi.error("Failed to load floors");
-    },
   });
 
-  const floors = floorsData?.data || floorsData || [];
+  useEffect(() => {
+    if (open && isFloorsError) {
+      messageApi.error("Failed to load floors");
+    }
+  }, [open, isFloorsError, messageApi]);
+
+  const rawFloors = Array.isArray(floorsData)
+    ? floorsData
+    : Array.isArray(floorsData?.data)
+      ? floorsData.data
+      : [];
+
+  const floors = normalizedPropertyId
+    ? rawFloors.filter((floor) => {
+      if (!floor?.propertyId) return true;
+      const floorPropertyId =
+        typeof floor.propertyId === "string"
+          ? floor.propertyId
+          : floor.propertyId?._id;
+      return !floorPropertyId || floorPropertyId === normalizedPropertyId;
+    })
+    : [];
 
   // TanStack Mutation for adding room
   const addRoomMutation = useMutation({
@@ -80,7 +113,7 @@ const RoomModal = ({
 
   // TanStack Mutation for updating room
   const updateRoomMutation = useMutation({
-    mutationFn: ({roomId, updatedData}) => updateRooms(roomId, updatedData),
+    mutationFn: ({ roomId, updatedData }) => updateRooms(roomId, updatedData),
     onSuccess: () => {
       messageApi.success("Room updated successfully");
       queryClient.invalidateQueries(["rooms", selectedProperty?.id]);
@@ -106,9 +139,18 @@ const RoomModal = ({
       const coliving = roomData.sharingType === "Co-Living";
       setIsColiving(coliving);
 
+      const roomPropId =
+        typeof roomData.propertyId === "string"
+          ? roomData.propertyId
+          : roomData.propertyId?._id || "";
+
       form.setFieldsValue({
-        propertyName: roomData.propertyName || selectedProperty?.name || "",
-        propertyId: selectedProperty?.id || "",
+        propertyName:
+          roomData.propertyName ||
+          roomData.propertyId?.propertyName ||
+          selectedProperty?.name ||
+          "",
+        propertyId: roomPropId || selectedProperty?.id || "",
         floorId: roomData.floorId || "",
         floorName: roomData.floorName || "",
         roomNo: roomData.roomNumber || "",
@@ -119,9 +161,13 @@ const RoomModal = ({
       });
     } else {
       form.resetFields();
+      const initialPropertyId =
+        selectedProperty?.id && selectedProperty.id !== "null"
+          ? selectedProperty.id
+          : "";
       form.setFieldsValue({
         propertyName: selectedProperty?.name || "",
-        propertyId: selectedProperty?.id || "",
+        propertyId: initialPropertyId,
         status: "available",
         isColiving: false,
       });
@@ -129,18 +175,6 @@ const RoomModal = ({
       setError(null);
     }
   }, [open, mode, roomData, selectedProperty, form]);
-
-  // Refetch floors when property changes
-  useEffect(() => {
-    if (open && (selectedProperty?.id || form.getFieldValue("propertyId"))) {
-      refetchFloors();
-    }
-  }, [
-    open,
-    selectedProperty?.id,
-    form.getFieldValue("propertyId"),
-    refetchFloors,
-  ]);
 
   const handleColivingChange = (e) => {
     const checked = e.target.checked;
@@ -175,13 +209,8 @@ const RoomModal = ({
     form.setFieldsValue({
       propertyName: selectedProp?.propertyName || "",
       propertyId: selectedProp?._id || "",
-      floorId: "",
+      floorId: undefined,
     });
-
-    // Refetch floors for the selected property
-    if (selectedProp?._id) {
-      refetchFloors();
-    }
   };
 
   const handleSubmit = async () => {
@@ -281,7 +310,7 @@ const RoomModal = ({
               <Form.Item
                 name="propertyName"
                 label="Select Property"
-                rules={[{required: true, message: "Please select a property"}]}
+                rules={[{ required: true, message: "Please select a property" }]}
               >
                 <Select
                   placeholder="Select Property"
@@ -308,16 +337,22 @@ const RoomModal = ({
           <Form.Item
             name="floorId"
             label="Select Floor"
-            rules={[{required: true, message: "Please select a floor"}]}
+            rules={[{ required: true, message: "Please select a floor" }]}
           >
             <Select
-              placeholder="Select Floor"
+              placeholder={
+                normalizedPropertyId ? "Select Floor" : "Select a property first"
+              }
+              disabled={!normalizedPropertyId}
               loading={loadingFloors}
               showSearch
               optionFilterProp="children"
-              filterOption={(input, option) =>
-                option.children.toLowerCase().indexOf(input.toLowerCase()) >= 0
-              }
+              filterOption={(input, option) => {
+                const label = Array.isArray(option?.children)
+                  ? option.children.join("")
+                  : String(option?.children ?? "");
+                return label.toLowerCase().includes(input.toLowerCase());
+              }}
               notFoundContent={
                 loadingFloors ? "Loading floors..." : "No floors found"
               }
@@ -335,7 +370,7 @@ const RoomModal = ({
             <Form.Item
               name="roomNo"
               label="Room Number"
-              rules={[{required: true, message: "Please enter room number"}]}
+              rules={[{ required: true, message: "Please enter room number" }]}
             >
               <Input placeholder="Enter Room Number" />
             </Form.Item>
@@ -366,7 +401,7 @@ const RoomModal = ({
               <Form.Item
                 name="sharingType"
                 label="Sharing Type"
-                rules={[{required: true, message: "Please enter sharing type"}]}
+                rules={[{ required: true, message: "Please enter sharing type" }]}
               >
                 <Input
                   placeholder="Enter number (e.g., 2)"
@@ -379,7 +414,7 @@ const RoomModal = ({
             <Form.Item
               name="roomCapacity"
               label="Room Capacity"
-              rules={[{required: true, message: "Please enter room capacity"}]}
+              rules={[{ required: true, message: "Please enter room capacity" }]}
             >
               <Input
                 type="number"
@@ -396,7 +431,7 @@ const RoomModal = ({
             <Form.Item
               name="status"
               label="Status"
-              rules={[{required: true, message: "Please select status"}]}
+              rules={[{ required: true, message: "Please select status" }]}
             >
               <Select>
                 <Option value="available">Available</Option>
@@ -409,7 +444,7 @@ const RoomModal = ({
           {/* Form Actions */}
           <Form.Item className="mb-0">
             <div
-              style={{display: "flex", justifyContent: "flex-end", gap: "8px"}}
+              style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}
             >
               <Button
                 onClick={() => {

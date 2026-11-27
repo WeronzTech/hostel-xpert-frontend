@@ -847,7 +847,10 @@ export const getAllAttendanceByDate = async ({
       },
       paramsSerializer: (params) => {
         return Object.entries(params)
-          .filter(([_, value]) => value !== undefined && value !== "")
+          .filter(
+            ([_, value]) =>
+              value !== undefined && value !== null && value !== "",
+          )
           .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
           .join("&");
       },
@@ -905,7 +908,10 @@ export const getUserAttendance = async ({userId, startDate, endDate}) => {
       },
       paramsSerializer: (params) => {
         return Object.entries(params)
-          .filter(([_, value]) => value !== undefined && value !== "")
+          .filter(
+            ([_, value]) =>
+              value !== undefined && value !== null && value !== "",
+          )
           .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
           .join("&");
       },
@@ -931,7 +937,10 @@ export const getRoomsByDate = async ({search, propertyId}) => {
       params: {search, propertyId},
       paramsSerializer: (params) => {
         return Object.entries(params)
-          .filter(([_, value]) => value !== undefined && value !== "")
+          .filter(
+            ([_, value]) =>
+              value !== undefined && value !== null && value !== "",
+          )
           .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
           .join("&");
       },
@@ -1060,7 +1069,10 @@ export const getAllLeaveRequests = async ({
       },
       paramsSerializer: (params) => {
         return Object.entries(params)
-          .filter(([_, value]) => value !== undefined && value !== "")
+          .filter(
+            ([_, value]) =>
+              value !== undefined && value !== null && value !== "",
+          )
           .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
           .join("&");
       },
@@ -1298,6 +1310,21 @@ export const deleteGatePassTiming = async (id) => {
   } catch (error) {
     throw {
       message: error.response?.data?.message || "Failed to delete timing rule",
+      status: error.response?.status,
+    };
+  }
+};
+
+export const resendResidentVerification = async (residentId) => {
+  try {
+    const response = await apiClient.post(
+      `/user/${residentId}/resend-verification`,
+    );
+    return response.data;
+  } catch (error) {
+    throw {
+      message:
+        error.response?.data?.message || "Failed to resend verification email",
       status: error.response?.status,
     };
   }

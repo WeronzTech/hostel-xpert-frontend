@@ -404,6 +404,10 @@ const PropertyDetails = () => {
   });
 
   const handlePayRentSubmit = (values) => {
+    if (Number(values.amount) < 0) {
+      message.error("Amount cannot be negative");
+      return;
+    }
     payRentMutation.mutate({
       propertyId: id,
       ...values,
@@ -633,7 +637,7 @@ const PropertyDetails = () => {
                   <Col xs={12} sm={8}>
                     <Statistic
                       title="Monthly Rent"
-                      value={rentDetails.rentAmount}
+                      value={Math.max(0, Number(rentDetails.rentAmount) || 0)}
                       precision={2}
                       prefix="₹"
                       valueStyle={{ color: "#3f8600" }}
@@ -642,7 +646,10 @@ const PropertyDetails = () => {
                   <Col xs={12} sm={8}>
                     <Statistic
                       title="Pending Balance"
-                      value={rentDetails.pendingBalance}
+                      value={Math.max(
+                        0,
+                        Number(rentDetails.pendingBalance) || 0,
+                      )}
                       precision={2}
                       prefix="₹"
                       valueStyle={{
@@ -675,7 +682,15 @@ const PropertyDetails = () => {
                   <Button
                     type="primary"
                     icon={<DollarOutlined />}
-                    onClick={() => setIsPayRentOpen(true)}
+                    onClick={() => {
+                      form.setFieldsValue({
+                        amount: Math.max(
+                          0,
+                          Number(rentDetails?.pendingBalance) || 0,
+                        ),
+                      });
+                      setIsPayRentOpen(true);
+                    }}
                     style={{
                       backgroundColor: "#059669",
                       borderColor: "#059669",
@@ -801,16 +816,46 @@ const PropertyDetails = () => {
           layout="vertical"
           onFinish={handlePayRentSubmit}
           initialValues={{
-            amount: rentDetails?.pendingBalance || 0,
+            amount: Math.max(0, rentDetails?.pendingBalance || 0),
             paymentMethod: "Bank Transfer",
           }}
         >
           <Form.Item
             name="amount"
             label="Amount (₹)"
-            rules={[{ required: true, message: "Please enter amount" }]}
+            rules={[
+              { required: true, message: "Please enter amount" },
+              {
+                validator: (_, value) => {
+                  if (value === undefined || value === null || value === "") {
+                    return Promise.resolve();
+                  }
+                  if (Number(value) < 0) {
+                    return Promise.reject(
+                      new Error("Amount cannot be negative"),
+                    );
+                  }
+                  return Promise.resolve();
+                },
+              },
+            ]}
           >
-            <Input type="number" prefix="₹" />
+            <Input
+              type="number"
+              min={0}
+              prefix="₹"
+              onKeyDown={(e) => {
+                if (["-", "+", "e", "E"].includes(e.key)) {
+                  e.preventDefault();
+                }
+              }}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val.includes("-") || (val !== "" && Number(val) < 0)) {
+                  form.setFieldValue("amount", val.replace(/-/g, ""));
+                }
+              }}
+            />
           </Form.Item>
 
           <Form.Item

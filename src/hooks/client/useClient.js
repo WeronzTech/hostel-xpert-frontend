@@ -80,6 +80,21 @@ export const updateClientProfile = async (profileData) => {
   }
 };
 
+export const resendClientVerification = async (email) => {
+  try {
+    const response = await apiClient.post("/client/resend-verification", {
+      email: email?.trim(),
+    });
+    return response.data;
+  } catch (error) {
+    throw {
+      message:
+        error.response?.data?.message || "Failed to resend verification email",
+      status: error.response?.status,
+    };
+  }
+};
+
 export const setBillingConfig = async ({billingDay, graceDays}) => {
   try {
     const response = await apiClient.post("client/billingConfig/set", {

@@ -364,7 +364,7 @@ export const FinancialDetailsSection = ({
       {/* Sharing Prices Section */}
       <div className="flex flex-col gap-3">
         <Text className="text-xs sm:text-sm font-medium text-gray-700">
-          Sharing Prices <span className="text-red-500">*</span>
+          Sharing Prices
         </Text>
 
         {/* Add New Sharing - Simple Row */}
@@ -407,7 +407,6 @@ export const FinancialDetailsSection = ({
               <Input
                 type="text"
                 placeholder="Enter number"
-                required={!hasSharingPrices} // Only required if no sharing prices exist
                 value={currentSharingPrice.type?.replace(" Sharing", "") || ""}
                 onChange={(e) => {
                   const value = e.target.value.replace(/\D/g, "");
@@ -422,9 +421,7 @@ export const FinancialDetailsSection = ({
                 size="large"
                 suffix={<span className="text-xs text-gray-400">Sharing</span>}
                 status={
-                  !hasSharingPrices &&
-                  !currentSharingPrice.type &&
-                  currentSharingPrice.price
+                  !currentSharingPrice.type && currentSharingPrice.price
                     ? "error"
                     : ""
                 }
@@ -436,7 +433,6 @@ export const FinancialDetailsSection = ({
             min={0}
             name="price"
             placeholder="Price"
-            required={!hasSharingPrices} // Only required if no sharing prices exist
             value={currentSharingPrice.price}
             onChange={(value) =>
               handleSharingPriceChange({
@@ -452,9 +448,7 @@ export const FinancialDetailsSection = ({
             parser={(value) => value.replace(/\₹\s?/g, "")}
             style={{width: "100%"}}
             status={
-              !hasSharingPrices &&
-              !currentSharingPrice.price &&
-              currentSharingPrice.type
+              !currentSharingPrice.price && currentSharingPrice.type
                 ? "error"
                 : ""
             }
@@ -471,7 +465,7 @@ export const FinancialDetailsSection = ({
         </div>
 
         {/* Display sharing prices - Simple Tags */}
-        {hasSharingPrices ? (
+        {hasSharingPrices && (
           <div className="flex flex-wrap gap-2">
             {Object.entries(propertyData.sharingPrices || {}).map(
               ([type, price]) => (
@@ -494,6 +488,7 @@ export const FinancialDetailsSection = ({
                     </>
                   )}
                   <button
+                    type="button"
                     onClick={() => removeSharingPrice(type)}
                     className="text-gray-400 hover:text-red-500 ml-1"
                   >
@@ -503,10 +498,6 @@ export const FinancialDetailsSection = ({
               ),
             )}
           </div>
-        ) : (
-          <p className="text-xs text-red-400 py-1">
-            At least one sharing price is required.
-          </p>
         )}
       </div>
 

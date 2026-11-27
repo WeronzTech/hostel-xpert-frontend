@@ -71,15 +71,31 @@ const AddProperty = ({isEdit}) => {
           // Ensure razorpayCredentials exists in the loaded data
           setPropertyData({
             ...data,
+            state: data.state || "",
+            city: data.city || "",
+            sharingPrices:
+              data.sharingPrices && typeof data.sharingPrices === "object"
+                ? data.sharingPrices
+                : {},
             razorpayCredentials: data.razorpayCredentials || {
               keyId: "",
               keySecret: "",
             },
-            rentDetails: data.rentDetails || {
-              isRentEnabled: false,
-              rentAmount: "",
-              dueDate: "",
-            },
+            rentDetails: data.rentDetails
+              ? {
+                  ...data.rentDetails,
+                  rentAmount:
+                    data.rentDetails.rentAmount !== undefined &&
+                    data.rentDetails.rentAmount !== "" &&
+                    Number(data.rentDetails.rentAmount) < 0
+                      ? ""
+                      : data.rentDetails.rentAmount,
+                }
+              : {
+                  isRentEnabled: false,
+                  rentAmount: "",
+                  dueDate: "",
+                },
           });
         } catch (error) {
           console.error("Error fetching property details:", error);
@@ -137,6 +153,12 @@ const AddProperty = ({isEdit}) => {
 
   const handleRentDetailsChange = (e) => {
     const {name, value, type, checked} = e.target;
+    if (
+      name === "rentAmount" &&
+      (value.includes("-") || (value !== "" && Number(value) < 0))
+    ) {
+      return;
+    }
     setPropertyData((prev) => ({
       ...prev,
       rentDetails: {
@@ -178,6 +200,14 @@ const AddProperty = ({isEdit}) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (
+      propertyData.rentDetails.isRentEnabled &&
+      Number(propertyData.rentDetails.rentAmount) < 0
+    ) {
+      showNotification("Rent amount cannot be negative", "error");
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -314,9 +344,15 @@ const AddProperty = ({isEdit}) => {
                   <input
                     type="number"
                     name="rentAmount"
+                    min="0"
                     required={propertyData.rentDetails.isRentEnabled}
                     value={propertyData.rentDetails.rentAmount}
                     onChange={handleRentDetailsChange}
+                    onKeyDown={(e) => {
+                      if (["-", "+", "e", "E"].includes(e.key)) {
+                        e.preventDefault();
+                      }
+                    }}
                     className="w-full rounded-lg border-gray-300 border p-2 shadow-sm focus:border-[#059669] focus:ring-[#059669] sm:text-sm"
                     placeholder="Enter monthly rent amount"
                   />

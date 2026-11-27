@@ -98,11 +98,23 @@ export const getManagerById = async (managerId) => {
   }
 };
 
-export const getAllManagers = async (propertyId) => {
+export const getAllManagers = async (propertyIdOrParams) => {
   try {
-    undefined /* console.log(propertyId); */
+    undefined /* console.log(propertyIdOrParams); */
+    const params =
+      typeof propertyIdOrParams === "object" && propertyIdOrParams !== null
+        ? Object.fromEntries(
+            Object.entries(propertyIdOrParams).filter(
+              ([, value]) =>
+                value !== undefined && value !== null && value !== "",
+            ),
+          )
+        : propertyIdOrParams
+          ? {propertyId: propertyIdOrParams}
+          : {};
+
     const res = await apiClient.get(`/client/manager`, {
-      params: propertyId ? {propertyId} : {},
+      params,
     });
     return res.data.data;
   } catch (err) {

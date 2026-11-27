@@ -30,6 +30,7 @@ import {
 } from "../../hooks/accounts/useAccounts";
 import {useNavigate} from "react-router-dom";
 import {getKitchens} from "../../hooks/inventory/useInventory";
+import PropertyManagerSelect from "../../components/common/PropertyManagerSelect";
 
 const {Option} = Select;
 
@@ -325,6 +326,8 @@ const RentCollectionModal = ({
     setPaymentAction("fullPayment");
     setPaymentMode("");
     setDepositPaymentMode("");
+    form.setFieldValue("collectedBy", undefined);
+    depositForm.setFieldValue("depositCollectedBy", undefined);
   };
 
   const handleKitchenChange = (kitchenId) => {
@@ -338,6 +341,8 @@ const RentCollectionModal = ({
       setSelectedKitchen(null);
       setSelectedUser(null);
     }
+    form.setFieldValue("collectedBy", undefined);
+    depositForm.setFieldValue("depositCollectedBy", undefined);
   };
 
   const userWithPayment = React.useMemo(() => {
@@ -389,10 +394,16 @@ const RentCollectionModal = ({
 
   const handlePaymentModeChange = (value) => {
     setPaymentMode(value);
+    if (value !== "cash") {
+      form.setFieldValue("collectedBy", undefined);
+    }
   };
 
   const handleDepositPaymentModeChange = (value) => {
     setDepositPaymentMode(value);
+    if (value !== "cash") {
+      depositForm.setFieldValue("depositCollectedBy", undefined);
+    }
   };
 
   const handleBusFeePaymentModeChange = (value) => {
@@ -485,6 +496,8 @@ const RentCollectionModal = ({
       setCurrentProperty(null);
       setSelectedUser(null);
     }
+    form.setFieldValue("collectedBy", undefined);
+    depositForm.setFieldValue("depositCollectedBy", undefined);
   };
 
   const getModalTitle = () => {
@@ -586,6 +599,18 @@ const RentCollectionModal = ({
   const showBusFeeCollectedByField = busPaymentMode === "cash";
 
   const showCollectedByField = paymentMode === "cash";
+
+  const effectivePropertyId =
+    selectedUser?.stayDetails?.propertyId ||
+    (!isMessCollection ? currentProperty?._id || currentProperty?.id : null) ||
+    null;
+
+  const effectiveKitchenId = isMessCollection
+    ? selectedUser?.messDetails?.kitchenId ||
+      currentKitchen?._id ||
+      currentKitchen?.id ||
+      null
+    : null;
 
   // Check if we should show property/kitchen selection
   const showSelection =
@@ -1141,11 +1166,15 @@ const RentCollectionModal = ({
                             rules={[
                               {
                                 required: true,
-                                message: "Please enter collector name",
+                                message: "Please select manager",
                               },
                             ]}
                           >
-                            <Input placeholder="Enter collector name" />
+                            <PropertyManagerSelect
+                              propertyId={effectivePropertyId}
+                              kitchenId={effectiveKitchenId}
+                              enabled={visible}
+                            />
                           </Form.Item>
                         )}
                       </Col>
@@ -1632,11 +1661,15 @@ const RentCollectionModal = ({
                                   rules={[
                                     {
                                       required: true,
-                                      message: "Please enter collector name",
+                                      message: "Please select manager",
                                     },
                                   ]}
                                 >
-                                  <Input placeholder="Enter collector name" />
+                                  <PropertyManagerSelect
+                                    propertyId={effectivePropertyId}
+                                    kitchenId={effectiveKitchenId}
+                                    enabled={visible}
+                                  />
                                 </Form.Item>
                               )}
                             </Col>
@@ -1747,6 +1780,24 @@ const RentCollectionModal = ({
                                 </Form.Item>
                               </Col>
                               <Col span={12}>
+                                {showCollectedByField && (
+                                  <Form.Item
+                                    name="collectedBy"
+                                    label="Collected By"
+                                    rules={[
+                                      {
+                                        required: true,
+                                        message: "Please select manager",
+                                      },
+                                    ]}
+                                  >
+                                    <PropertyManagerSelect
+                                      propertyId={effectivePropertyId}
+                                      kitchenId={effectiveKitchenId}
+                                      enabled={visible}
+                                    />
+                                  </Form.Item>
+                                )}
                                 {showTransactionIdField && (
                                   <Form.Item
                                     name="transactionId"

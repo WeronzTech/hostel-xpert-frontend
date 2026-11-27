@@ -10,6 +10,7 @@ import {
   Tag,
   Divider,
   Button,
+  message,
 } from "antd";
 import {
   UserOutlined,
@@ -20,8 +21,11 @@ import {
 } from "@ant-design/icons";
 import PageHeader from "../../components/common/PageHeader";
 import SubscriptionSection from "../../modals/profile/SubscriptionSection";
-import { useQuery } from "@tanstack/react-query";
-import { getClientByEmail } from "../../hooks/client/useClient";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import {
+  getClientByEmail,
+  resendClientVerification,
+} from "../../hooks/client/useClient";
 import EditProfileModal from "../../modals/profile/EditProfileModal";
 
 const { Title, Text } = Typography;
@@ -39,6 +43,16 @@ const UserProfile = () => {
     queryKey: ["client-details", user?.email],
     queryFn: () => getClientByEmail(user?.email),
     enabled: isAdmin && !!user?.email,
+  });
+
+  const resendMutation = useMutation({
+    mutationFn: () => resendClientVerification(clientData?.data?.email),
+    onSuccess: (res) => {
+      message.success(res?.message || "Verification email sent successfully");
+    },
+    onError: (err) => {
+      message.error(err?.message || "Failed to resend verification email");
+    },
   });
   undefined /* console.log("Fetched client data:", user); */
 
@@ -69,6 +83,21 @@ const UserProfile = () => {
             <Tag color={clientData?.data?.isVerified ? "success" : "warning"}>
               {clientData?.data?.isVerified ? "Verified Account" : "Unverified"}
             </Tag>
+            {isAdmin &&
+              clientData?.data &&
+              !clientData.data.isVerified &&
+              clientData.data.email && (
+                <div style={{ marginTop: 12 }}>
+                  <Button
+                    type="link"
+                    size="small"
+                    loading={resendMutation.isPending}
+                    onClick={() => resendMutation.mutate()}
+                  >
+                    Resend Verification Email
+                  </Button>
+                </div>
+              )}
             <div style={{ marginTop: 24 }}>
               <Button
                 type="default"

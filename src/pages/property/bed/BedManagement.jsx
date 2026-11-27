@@ -28,7 +28,7 @@ import ConvertToAssetModal from "./ConvertToAssetModal.jsx";
 import {
   getFloorsByPropertyId,
   getRoomsByFloorId,
-  getBedsByRoom,
+  getBedsByProperty,
   deleteBed,
 } from "../../../hooks/property/useProperty.js";
 
@@ -88,11 +88,10 @@ const BedManagement = () => {
     enabled: !!selectedFloorId,
   });
 
-  // Query: Get Beds for Selected Room
+  // Query: Get Beds for Selected Property (or all client properties)
   const {data: beds = [], isLoading: loadingBeds, refetch: refetchBeds} = useQuery({
-    queryKey: ["beds", selectedRoomId],
-    queryFn: () => getBedsByRoom(selectedRoomId),
-    enabled: !!selectedRoomId,
+    queryKey: ["beds", "property", selectedProperty?.id || "all"],
+    queryFn: () => getBedsByProperty(selectedProperty?.id),
   });
 
   // Mutation: Delete Bed
@@ -100,7 +99,7 @@ const BedManagement = () => {
     mutationFn: (id) => deleteBed(id),
     onSuccess: () => {
       messageApi.success("Bed deleted successfully");
-      queryClient.invalidateQueries(["beds", selectedRoomId]);
+      queryClient.invalidateQueries({queryKey: ["beds"]});
       setBedToDelete(null);
     },
     onError: (error) => {
@@ -112,8 +111,21 @@ const BedManagement = () => {
   // Filtered beds list
   const filteredBeds = useMemo(() => {
     return beds.filter((bed) => {
-      const matchesSearch = bed.name?.toLowerCase().includes(searchTerm.toLowerCase());
-      
+      const bedFloorId = bed.floorId?._id || bed.floorId;
+      const bedRoomId = bed.roomId?._id || bed.roomId;
+
+      if (selectedFloorId && bedFloorId !== selectedFloorId) {
+        return false;
+      }
+      if (selectedRoomId && bedRoomId !== selectedRoomId) {
+        return false;
+      }
+
+      const matchesSearch =
+        !searchTerm ||
+        bed.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        bed.roomId?.roomNo?.toLowerCase().includes(searchTerm.toLowerCase());
+
       let matchesStatus = true;
       if (statusFilter !== "All") {
         if (statusFilter === "Available") {
@@ -127,11 +139,17 @@ const BedManagement = () => {
 
       return matchesSearch && matchesStatus;
     });
-  }, [beds, searchTerm, statusFilter]);
+  }, [beds, selectedFloorId, selectedRoomId, searchTerm, statusFilter]);
 
-  const unconvertedBedsCount = useMemo(() => {
-    return beds.filter((b) => !b.isConvertedToAsset).length;
-  }, [beds]);
+  const unconvertedRoomBeds = useMemo(() => {
+    if (!selectedRoomId) return [];
+    return beds.filter((b) => {
+      const bedRoomId = b.roomId?._id || b.roomId;
+      return bedRoomId === selectedRoomId && !b.isConvertedToAsset;
+    });
+  }, [beds, selectedRoomId]);
+
+  const unconvertedBedsCount = unconvertedRoomBeds.length;
 
   const handleAddBed = () => {
     if (!selectedRoomId) {
@@ -229,11 +247,10 @@ const BedManagement = () => {
           {/* Search bar */}
           <Col xs={24} sm={12} md={6}>
             <Input
-              placeholder="Search by Bed Name"
+              placeholder="Search by Bed Name or Room"
               prefix={<SearchOutlined className="text-gray-400" />}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              disabled={!selectedRoomId}
               allowClear
             />
           </Col>
@@ -244,7 +261,6 @@ const BedManagement = () => {
               value={statusFilter}
               onChange={setStatusFilter}
               style={{width: "100%"}}
-              disabled={!selectedRoomId}
             >
               <Option value="All">All Statuses</Option>
               <Option value="Available">Available</Option>
@@ -283,15 +299,7 @@ const BedManagement = () => {
 
       {/* Main Grid / Display Area */}
       <div style={{marginTop: 16}}>
-        {!selectedFloorId ? (
-          <Card style={{textAlign: "center", py: 12}}>
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Please select a floor first" />
-          </Card>
-        ) : !selectedRoomId ? (
-          <Card style={{textAlign: "center", py: 12}}>
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Please select a room to view beds" />
-          </Card>
-        ) : loadingBeds ? (
+        {loadingBeds ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {[1, 2, 3].map((i) => (
               <Card key={i} loading={true} style={{borderRadius: 8}} />
@@ -302,6 +310,14 @@ const BedManagement = () => {
             {filteredBeds.map((bed) => {
               const isAssigned = !!bed.assignedTo;
               const isActive = bed.status === "Active";
+              const floorLabel =
+                bed.floorId?.floorName ||
+                (bed.floorId?.floorNo !== undefined
+                  ? `Floor ${bed.floorId.floorNo}`
+                  : null);
+              const roomLabel = bed.roomId?.roomNo
+                ? `Room ${bed.roomId.roomNo}`
+                : null;
               
               // Status Config
               let statusLabel = "Inactive";
@@ -331,9 +347,16 @@ const BedManagement = () => {
                       <div className="p-2 bg-emerald-50 text-[#059669] rounded-lg">
                         <FaBed size={18} />
                       </div>
-                      <h3 className="font-semibold text-gray-800">
-                        {bed.name}
-                      </h3>
+                      <div>
+                        <h3 className="font-semibold text-gray-800">
+                          {bed.name}
+                        </h3>
+                        {(floorLabel || roomLabel) && (
+                          <p className="text-xs text-gray-500">
+                            {[floorLabel, roomLabel].filter(Boolean).join(" • ")}
+                          </p>
+                        )}
+                      </div>
                     </div>
                     <div className="flex gap-2">
                       <button
@@ -393,7 +416,11 @@ const BedManagement = () => {
           <Card style={{textAlign: "center", py: 12}}>
             <Empty
               image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={searchTerm ? "No beds match your search term" : "No beds created in this room yet"}
+              description={
+                searchTerm || statusFilter !== "All" || selectedFloorId || selectedRoomId
+                  ? "No beds match the selected filters"
+                  : "No beds created in this property yet"
+              }
             />
           </Card>
         )}
@@ -415,7 +442,7 @@ const BedManagement = () => {
         open={isConvertModalOpen}
         roomId={selectedRoomId}
         selectedPropertyId={selectedProperty?.id}
-        unconvertedBeds={beds.filter((b) => !b.isConvertedToAsset)}
+        unconvertedBeds={unconvertedRoomBeds}
         onSuccess={handleModalSuccess}
         onCancel={() => setIsConvertModalOpen(false)}
       />

@@ -15,15 +15,24 @@ import {
 import {useState} from "react";
 import dayjs from "dayjs";
 import {useMutation} from "@tanstack/react-query";
+import {useSelector} from "react-redux";
 import {makeRefundPayment} from "../../hooks/accounts/useAccounts";
+import PropertyManagerSelect from "../../components/common/PropertyManagerSelect";
 
 const {Text} = Typography;
 
 const RefundInitiateModal = ({open, onClose, user, onSuccess}) => {
   const [form] = Form.useForm();
   const [paymentMethod, setPaymentMethod] = useState(null);
+  const {selectedProperty} = useSelector((state) => state.properties);
 
   const [messageApi, contextHolder] = message.useMessage();
+
+  const effectivePropertyId =
+    user?.stayDetails?.propertyId ||
+    user?.propertyId ||
+    selectedProperty?.id ||
+    null;
 
   // ✅ Mutation using TanStack Query
   const mutation = useMutation({
@@ -35,6 +44,7 @@ const RefundInitiateModal = ({open, onClose, user, onSuccess}) => {
       });
       onSuccess(data); // notify parent
       form.resetFields();
+      setPaymentMethod(null);
       onClose();
     },
     onError: (error) => {
@@ -61,6 +71,8 @@ const RefundInitiateModal = ({open, onClose, user, onSuccess}) => {
         paymentMethod: values.paymentMethod,
         paymentDate: values.paymentDate.format("YYYY-MM-DD"),
         transactionId: requiresTransactionId ? values.transactionId : null,
+        handledBy:
+          values.paymentMethod === "Cash" ? values.handledBy || "" : "",
         remarks: values.remarks || "",
       };
 
@@ -138,7 +150,12 @@ const RefundInitiateModal = ({open, onClose, user, onSuccess}) => {
               >
                 <Select
                   placeholder="Select payment method"
-                  onChange={(value) => setPaymentMethod(value)}
+                  onChange={(value) => {
+                    setPaymentMethod(value);
+                    if (value !== "Cash") {
+                      form.setFieldValue("handledBy", undefined);
+                    }
+                  }}
                   options={[
                     {label: "Cash", value: "Cash"},
                     {label: "UPI", value: "UPI"},
@@ -201,7 +218,22 @@ const RefundInitiateModal = ({open, onClose, user, onSuccess}) => {
                     />
                   </Form.Item>
                 </Col>
-                <Col span={12}></Col>
+                <Col span={12}>
+                  {paymentMethod === "Cash" && (
+                    <Form.Item
+                      label="Handled By"
+                      name="handledBy"
+                      rules={[
+                        {required: true, message: "Please select manager"},
+                      ]}
+                    >
+                      <PropertyManagerSelect
+                        propertyId={effectivePropertyId}
+                        enabled={open}
+                      />
+                    </Form.Item>
+                  )}
+                </Col>
               </>
             )}
           </Row>

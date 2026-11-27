@@ -184,6 +184,7 @@ export const getDesktopColumns = (
                   shape="round"
                   loading={
                     isLoading &&
+                    markAttendanceMutation.variables?.userId === userId &&
                     markAttendanceMutation.variables?.status === status
                   }
                   type={record.status === status ? "primary" : "default"}
