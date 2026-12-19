@@ -1,4 +1,4 @@
-import {useState, useEffect} from "react";
+import {useEffect} from "react";
 import {
   Modal,
   Form,
@@ -14,7 +14,9 @@ import {
 } from "antd";
 import {FiEdit, FiDollarSign} from "react-icons/fi";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
+import {useSelector} from "react-redux";
 import {updateFeePayment} from "../../hooks/accounts/useAccounts";
+import PropertyManagerSelect from "../../components/common/PropertyManagerSelect";
 import dayjs from "dayjs";
 
 const {Option} = Select;
@@ -22,9 +24,14 @@ const {TextArea} = Input;
 
 const EditFeePaymentModal = ({visible, onCancel, payment}) => {
   const [form] = Form.useForm();
-  const [paymentMethod, setPaymentMethod] = useState("");
+  const {selectedProperty} = useSelector((state) => state.properties);
   const queryClient = useQueryClient();
   const [messageApi, contextHolder] = message.useMessage();
+
+  const effectivePropertyId =
+    payment?.property?.id || payment?.property?._id || selectedProperty?.id || null;
+  const effectiveKitchenId =
+    payment?.kitchen?.id || payment?.kitchen?._id || null;
 
   useEffect(() => {
     if (payment && visible) {
@@ -38,7 +45,6 @@ const EditFeePaymentModal = ({visible, onCancel, payment}) => {
         remarks: payment.remarks || "",
         collectedBy: payment.collectedBy || "",
       });
-      setPaymentMethod(payment.paymentMethod);
     }
   }, [payment, visible, form]);
 
@@ -59,6 +65,7 @@ const EditFeePaymentModal = ({visible, onCancel, payment}) => {
   const onFinish = (values) => {
     const payload = {
       ...values,
+      collectedBy: values.paymentMethod === "Cash" ? values.collectedBy || "" : "",
       paymentDate: values.paymentDate ? values.paymentDate.toISOString() : new Date().toISOString(),
     };
     updateMutation.mutate(payload);
@@ -167,7 +174,13 @@ const EditFeePaymentModal = ({visible, onCancel, payment}) => {
                 label="Payment Method"
                 rules={[{required: true, message: "Please select payment method"}]}
               >
-                <Select onChange={(val) => setPaymentMethod(val)}>
+                <Select
+                  onChange={(val) => {
+                    if (val !== "Cash") {
+                      form.setFieldsValue({collectedBy: ""});
+                    }
+                  }}
+                >
                   <Option value="Cash">Cash</Option>
                   <Option value="UPI">UPI</Option>
                   <Option value="Bank Transfer">Bank Transfer</Option>
@@ -207,13 +220,28 @@ const EditFeePaymentModal = ({visible, onCancel, payment}) => {
             </Col>
           </Row>
 
-          <Row gutter={16}>
-            <Col span={24}>
-              <Form.Item name="collectedBy" label="Collected By">
-                <Input placeholder="Enter collector's name" />
-              </Form.Item>
-            </Col>
-          </Row>
+          <Form.Item
+            noStyle
+            shouldUpdate={(prevValues, currentValues) =>
+              prevValues.paymentMethod !== currentValues.paymentMethod
+            }
+          >
+            {({getFieldValue}) =>
+              getFieldValue("paymentMethod") === "Cash" ? (
+                <Row gutter={16}>
+                  <Col span={24}>
+                    <Form.Item name="collectedBy" label="Collected By">
+                      <PropertyManagerSelect
+                        propertyId={effectivePropertyId}
+                        kitchenId={effectiveKitchenId}
+                        enabled={visible}
+                      />
+                    </Form.Item>
+                  </Col>
+                </Row>
+              ) : null
+            }
+          </Form.Item>
 
           <Form.Item name="remarks" label="Remarks (Optional)">
             <TextArea placeholder="Enter additional notes" rows={2} />

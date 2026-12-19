@@ -35,13 +35,40 @@ import {useNavigate} from "react-router-dom";
 import {useEffect, useState} from "react";
 import StatusTimelineModal from "./StatusTimelineModal";
 import {useMutation, useQueryClient} from "@tanstack/react-query";
-import {handleBlockStatus} from "../../../hooks/users/useUser";
+import {
+  handleBlockStatus,
+  resendResidentVerification,
+} from "../../../hooks/users/useUser";
 import DownloadOptionsModal from "./DownloadOptionsModal";
 import ShareModal from "./ShareModal";
 import {useSelector} from "react-redux";
 import NotesModal from "./NotesModal";
 import TransactionHistoryModal from "./TransactionHistoryModal";
 import RentCollectionModal from "../../../modals/accounts/RentCollectionModal";
+
+const ResendResidentVerificationButton = ({residentId}) => {
+  const resendMutation = useMutation({
+    mutationFn: () => resendResidentVerification(residentId),
+    onSuccess: (res) => {
+      message.success(res?.message || "Verification email sent successfully");
+    },
+    onError: (err) => {
+      message.error(err?.message || "Failed to resend verification email");
+    },
+  });
+
+  return (
+    <Button
+      type="link"
+      size="small"
+      loading={resendMutation.isPending}
+      onClick={() => resendMutation.mutate()}
+      style={{padding: 0, height: "auto"}}
+    >
+      Resend Verification
+    </Button>
+  );
+};
 
 const ProfileSummary = ({resident}) => {
   const {user} = useSelector((state) => state.auth);
@@ -403,9 +430,14 @@ const ProfileSummary = ({resident}) => {
                   Verified
                 </Tag>
               ) : (
-                <Tag icon={<ExclamationCircleOutlined />} color="warning">
-                  Unverified
-                </Tag>
+                <div className="flex items-center gap-1">
+                  <Tag icon={<ExclamationCircleOutlined />} color="warning">
+                    Unverified
+                  </Tag>
+                  {resident.email && resident._id && (
+                    <ResendResidentVerificationButton residentId={resident._id} />
+                  )}
+                </div>
               )}
             </div>
 

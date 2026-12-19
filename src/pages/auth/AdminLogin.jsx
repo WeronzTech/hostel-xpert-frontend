@@ -236,6 +236,7 @@ import { loginStart, loginSuccess } from "../../redux/authSlice";
 import { useDispatch } from "react-redux";
 import { validateLoginForm } from "../../utils/validator";
 import { tenantLogin } from "../../hooks/auth/useAuth";
+import { resendClientVerification } from "../../hooks/client/useClient";
 import { Form, Input, Button, Alert, Typography } from "antd";
 import { MailOutlined, LockOutlined, ArrowRightOutlined } from "@ant-design/icons";
 
@@ -282,6 +283,10 @@ const AdminLogin = () => {
   const [form] = Form.useForm();
   const [fieldErrors, setFieldErrors] = useState({});
   const [apiError, setApiError] = useState("");
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [unverifiedEmail, setUnverifiedEmail] = useState("");
+  const [resendLoading, setResendLoading] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [focused, setFocused] = useState(null);
 
@@ -302,6 +307,8 @@ const AdminLogin = () => {
     if (Object.keys(formErrors).length > 0) { setFieldErrors(formErrors); return; }
     setIsLoading(true);
     setApiError("");
+    setNeedsVerification(false);
+    setResendFeedback(null);
     try {
       const response = await tenantLogin({ email: values.email, password: values.password });
       dispatch(loginSuccess(response));
@@ -311,8 +318,43 @@ const AdminLogin = () => {
         err.userMessage ||
         (err.status === 401 ? "Invalid credentials" : err.status === 403 ? "Account not approved" : "Login failed");
       setApiError(displayMessage);
+      if (
+        err.status === 403 &&
+        displayMessage.toLowerCase().includes("verify")
+      ) {
+        setNeedsVerification(true);
+        setUnverifiedEmail(values.email);
+      }
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    const emailInput = document.getElementById("al-email")?.value;
+    const targetEmail = (unverifiedEmail || emailInput || "").trim();
+    if (!targetEmail) {
+      setFieldErrors((p) => ({ ...p, email: "Please enter your email" }));
+      return;
+    }
+
+    setResendLoading(true);
+    setResendFeedback(null);
+    try {
+      const res = await resendClientVerification(targetEmail);
+      setResendFeedback({
+        type: "success",
+        message:
+          res?.message ||
+          "Verification email sent. Please check your inbox.",
+      });
+    } catch (err) {
+      setResendFeedback({
+        type: "error",
+        message: err?.message || "Failed to resend verification email.",
+      });
+    } finally {
+      setResendLoading(false);
     }
   };
 
@@ -711,10 +753,36 @@ const AdminLogin = () => {
             <p className="al-sub">Sign in to continue to your dashboard</p>
 
             {apiError && (
-              <div className="al-alert">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                {apiError}
+              <div className="al-alert" style={{ flexDirection: "column", alignItems: "flex-start" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                  <span>{apiError}</span>
+                </div>
+                {needsVerification && (
+                  <button
+                    type="button"
+                    className="al-register-link"
+                    style={{ marginLeft: 0, marginTop: 4 }}
+                    disabled={resendLoading}
+                    onClick={handleResendVerification}
+                  >
+                    {resendLoading
+                      ? "Sending verification email..."
+                      : "Resend verification email"}
+                  </button>
+                )}
               </div>
+            )}
+
+            {resendFeedback && (
+              <Alert
+                type={resendFeedback.type}
+                message={resendFeedback.message}
+                showIcon
+                closable
+                onClose={() => setResendFeedback(null)}
+                style={{ marginBottom: "1.25rem", borderRadius: "8px" }}
+              />
             )}
 
             {/* Email */}

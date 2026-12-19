@@ -99,10 +99,9 @@ const AttendanceManagement = () => {
       messageApi.success({
         content: "Attendance marked successfully",
       });
-      queryClient.invalidateQueries([
-        "attendance",
-        selectedDate.format("YYYY-MM-DD"),
-      ]);
+      queryClient.invalidateQueries({
+        queryKey: ["attendance"],
+      });
       setRemarksModalVisible(false);
       setRemarksText("");
       setSelectedRemarksStudent(null);
@@ -121,10 +120,9 @@ const AttendanceManagement = () => {
       setIsBulkLoading(true);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries([
-        "attendance",
-        selectedDate.format("YYYY-MM-DD"),
-      ]);
+      queryClient.invalidateQueries({
+        queryKey: ["attendance"],
+      });
       setIsBulkLoading(false);
       setSelectedRoomId(null);
     },
@@ -275,7 +273,7 @@ const AttendanceManagement = () => {
     handleViewHistory,
     handleOpenRemarksModal,
     handleMarkAttendance,
-    markAttendanceMutation.isLoading,
+    markAttendanceMutation.isPending,
     markAttendanceMutation,
   );
 
@@ -366,7 +364,7 @@ const AttendanceManagement = () => {
             columns={isMobile ? mobileColumns : desktopColumns}
             dataSource={filteredAttendanceData || []}
             loading={
-              isAttendanceLoading || bulkMarkAttendanceMutation.isLoading
+              isAttendanceLoading || bulkMarkAttendanceMutation.isPending
             }
             rowKey={(record) => record._id || record.user?._id}
             pagination={false}
@@ -428,7 +426,7 @@ const AttendanceManagement = () => {
         studentName={selectedRemarksStudent?.name}
         remarksText={remarksText}
         onRemarksChange={setRemarksText}
-        loading={markAttendanceMutation.isLoading}
+        loading={markAttendanceMutation.isPending}
       />
     </div>
   );

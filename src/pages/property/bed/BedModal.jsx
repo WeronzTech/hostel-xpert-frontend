@@ -36,7 +36,7 @@ const BedModal = ({
     mutationFn: (bedData) => createBed(bedData),
     onSuccess: () => {
       messageApi.success("Bed created successfully");
-      queryClient.invalidateQueries(["beds", selectedRoomId]);
+      queryClient.invalidateQueries({queryKey: ["beds"]});
       onSuccess();
     },
     onError: (error) => {
@@ -49,7 +49,7 @@ const BedModal = ({
     mutationFn: ({bedData, bedId}) => updateBed(bedData, bedId),
     onSuccess: () => {
       messageApi.success("Bed updated successfully");
-      queryClient.invalidateQueries(["beds", selectedRoomId]);
+      queryClient.invalidateQueries({queryKey: ["beds"]});
       onSuccess();
     },
     onError: (error) => {

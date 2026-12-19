@@ -790,6 +790,23 @@ export const getRentHistory = async (propertyId) => {
   return response.data?.data || [];
 };
 
+export const getBedsByProperty = async (propertyId) => {
+  try {
+    const response = await apiClient.get("/property/bed", {
+      params: propertyId && propertyId !== "null" ? { propertyId } : {},
+    });
+    console.debug("Beds by property successfully fetched:", response.data);
+    return response.data?.data || [];
+  } catch (error) {
+    console.error("Fetching beds by property failed:", error);
+    throw {
+      message: error.response?.data?.message || "Failed to fetch beds",
+      details: error.response?.data?.errors || error.message,
+      status: error.response?.status,
+    };
+  }
+};
+
 export const getBedsByRoom = async (roomId) => {
   try {
     const response = await apiClient.get(`/property/bed/room/${roomId}`);
